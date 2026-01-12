@@ -1,37 +1,32 @@
-# dependencies (bun install)
-node_modules
-
-# output
-out
-dist
+node_modules/
+dev/
 *.tgz
+out/
+dist/
 
-# code coverage
-coverage
+coverage/
 *.lcov
 canuse-templates/
 example-plugins/
-dev/
+logs/
+*.log
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
-# logs
-logs
-_.log
-report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
-
-# dotenv environment variable files
 .env
-.env.development.local
-.env.test.local
-.env.production.local
-.env.local
+.env.*
+!.env.example
 
-# caches
 .eslintcache
-.cache
+.cache/
 *.tsbuildinfo
 
-# IntelliJ based IDEs
-.idea
+.idea/
+.vscode/
+*.swp
+*.swo
 
-# Finder (MacOS) folder config
 .DS_Store
+Thumbs.db
+
+package-lock.json
+bun.lock
