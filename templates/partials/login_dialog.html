@@ -1,0 +1,247 @@
+<style>
+  .dialog--signin .captcha-verify-btn {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    background: #f0f9ff;
+    border: 2px dashed #7dd3fc;
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+    color: #0284c7;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .dialog--signin .captcha-verify-btn:hover {
+    background: #e0f2fe;
+    border-color: #38bdf8;
+  }
+  .dialog--signin .captcha-verify-btn.verified {
+    background: #ecfdf5;
+    border-color: #10b981;
+    border-style: solid;
+    color: #059669;
+  }
+  .dialog--signin .captcha-verify-btn.loading {
+    cursor: wait;
+    opacity: 0.7;
+  }
+  .dialog--signin .captcha-verify-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .dialog--signin .captcha-error-msg {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem;
+    font-size: 0.8rem;
+    margin-bottom: 0.75rem;
+    display: none;
+  }
+  .dialog--signin .captcha-error-msg.show {
+    display: block;
+  }
+  @keyframes captcha-spin {
+    to { transform: rotate(360deg); }
+  }
+  .dialog--signin .captcha-spinner {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid #bae6fd;
+    border-top-color: #0ea5e9;
+    border-radius: 50%;
+    animation: captcha-spin 0.8s linear infinite;
+  }
+</style>
+
+{% set captchaEnabled = model.system.get('tencent-captcha.enabled') %}
+{% set captchaAppId = model.system.get('tencent-captcha.captchaAppId') %}
+<div class="dialog dialog--signin" style="display:none">
+  <div class="dialog__content">
+    {% if model.system.get('server.login') and handler.user.hasPriv(PRIV.PRIV_REGISTER_USER) %}
+    <div class="dialog--signin__bg">
+      <div class="dialog--signin__side">
+        <h1>{{ _("Don't have an account?") }}</h1>
+        <p>{{ _('By signing up a {0} universal account, you can submit code and join discussions in all online judging services provided by us.').format((handler.domain|default({ui:[]})).ui.name|default(model.system.get('server.name'))) }}</p>
+        <div><a href="{{ url('user_register') }}" class="inverse rounded button">{{ _('Sign Up Now') }}</a></div>
+      </div>
+    </div>
+    {% endif %}
+    <div class="dialog--signin__main">
+      <form action="{{ url('user_login') }}" method="post" id="dialog-login-form">
+        <div class="dialog--signin__close-container supplementary">
+          <a name="dialog--signin__close" href="javascript:;">{{ _('CLOSE') }}</a>
+        </div>
+        <h1 class="dialog--signin__title">{{ _('SIGN IN') }}</h1>
+        <p class="dialog--signin__note">{{ _('Using your {0} universal account').format(model.system.get('server.name')) }}</p>
+        
+        <div id="dialog-captcha-error" class="captcha-error-msg"></div>
+        
+        {% if model.system.get('server.login') %}
+        <div class="row"><div class="columns">
+          <label class="material textbox">
+            {{ _('Username') }}
+            <input name="uname" type="text" data-autofocus autocomplete="username webauthn">
+          </label>
+        </div></div>
+        <div class="row"><div class="columns">
+          <label class="material textbox">
+            {{ _('Password') }}
+            <input name="password" type="password">
+          </label>
+        </div></div>
+        <div class="row"><div class="columns">
+          <label class="checkbox">
+            <input type="checkbox" name="rememberme" class="checkbox">{{ _('Remember me') }}
+          </label>
+        </div></div>
+        
+        {% if captchaEnabled and captchaAppId %}
+        <div class="row"><div class="columns">
+          <button type="button" id="dialog-captcha-verify-btn" class="captcha-verify-btn">
+            <svg class="captcha-verify-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+            </svg>
+            <span id="dialog-captcha-btn-text">{{ _('captcha.click.to.verify') }}</span>
+          </button>
+        </div></div>
+        {% endif %}
+        
+        <div class="row"><div class="columns">
+          <input type="hidden" name="tfa" value="">
+          <input type="hidden" name="authnChallenge" value="">
+          <input type="hidden" name="captchaTicket" id="dialogCaptchaTicket" value="">
+          <input type="hidden" name="captchaRandstr" id="dialogCaptchaRandstr" value="">
+          <input type="submit" value="{{ _('Login') }}" name="login_submit" class="expanded rounded primary button">
+        </div></div>
+        {% endif %}
+        {%- for v in handler.loginMethods -%}
+        <div class="row"><div class="columns">
+          <a href="{{ url('user_oauth', type=v.id) }}" class="expanded rounded button">{{ _(v.text) }}</a>
+        </div></div>
+        {%- endfor -%}
+        <div class="row"><div class="columns">
+          <div class="supplementary text-center">
+            <a {% if not model.system.get('smtp.user') %}data-lostpass href="#"{% else %}href="{{ url('user_lostpass') }}"{% endif %}>{{ _('Forgot password or username?') }}</a>
+          </div>
+        </div></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if captchaEnabled and captchaAppId %}
+<script src="https://turing.captcha.qcloud.com/TJCaptcha.js"></script>
+<script>
+(function() {
+  var dialogCaptchaAppId = '{{ captchaAppId }}';
+  var dialogCaptchaVerified = false;
+  
+  function initDialogCaptcha() {
+    var verifyBtn = document.getElementById('dialog-captcha-verify-btn');
+    var ticketInput = document.getElementById('dialogCaptchaTicket');
+    var randstrInput = document.getElementById('dialogCaptchaRandstr');
+    var loginForm = document.getElementById('dialog-login-form');
+    var errorDiv = document.getElementById('dialog-captcha-error');
+    var submitBtn = loginForm ? loginForm.querySelector('input[type="submit"], button[type="submit"]') : null;
+    
+    if (!verifyBtn) return;
+    
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.style.opacity = '0.5';
+      submitBtn.style.cursor = 'not-allowed';
+    }
+    
+    function showError(msg) {
+      errorDiv.textContent = msg;
+      errorDiv.classList.add('show');
+    }
+    
+    function hideError() {
+      errorDiv.classList.remove('show');
+    }
+    
+    function enableSubmit() {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.style.opacity = '1';
+        submitBtn.style.cursor = 'pointer';
+      }
+    }
+    
+    function setVerified() {
+      dialogCaptchaVerified = true;
+      verifyBtn.classList.add('verified');
+      verifyBtn.classList.remove('loading');
+      verifyBtn.innerHTML = '<svg class="captcha-verify-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg><span>{{ _("captcha.verified") }}</span>';
+      enableSubmit();
+    }
+    
+    function setLoading() {
+      verifyBtn.classList.add('loading');
+      verifyBtn.innerHTML = '<div class="captcha-spinner"></div><span>{{ _("captcha.loading") }}</span>';
+    }
+    
+    function resetBtn() {
+      verifyBtn.classList.remove('loading', 'verified');
+      verifyBtn.innerHTML = '<svg class="captcha-verify-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg><span>{{ _("captcha.click.to.verify") }}</span>';
+    }
+    
+    function captchaCallback(res) {
+      if (res.ret === 0) {
+        ticketInput.value = res.ticket;
+        randstrInput.value = res.randstr;
+        setVerified();
+        hideError();
+      } else if (res.ret === 2) {
+        resetBtn();
+      } else {
+        if (res.ticket && res.ticket.indexOf('trerror_') === 0) {
+          ticketInput.value = res.ticket;
+          randstrInput.value = res.randstr || '';
+          setVerified();
+          hideError();
+        } else {
+          resetBtn();
+          showError('{{ _("captcha.verify.failed") }}');
+        }
+      }
+    }
+    
+    verifyBtn.addEventListener('click', function() {
+      if (dialogCaptchaVerified) return;
+      hideError();
+      setLoading();
+      
+      if (typeof TencentCaptcha === 'undefined') {
+        resetBtn();
+        showError('验证码SDK加载失败，请刷新页面重试');
+        return;
+      }
+      
+      try {
+        var captcha = new TencentCaptcha(dialogCaptchaAppId, captchaCallback, {
+          userLanguage: '{{ handler.user.viewLang or "zh-cn" }}'
+        });
+        captcha.show();
+      } catch (e) {
+        resetBtn();
+        showError('{{ _("captcha.verify.failed") }}: ' + e.message);
+      }
+    });
+  }
+  
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initDialogCaptcha);
+  } else {
+    setTimeout(initDialogCaptcha, 100);
+  }
+})();
+</script>
+{% endif %}

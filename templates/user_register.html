@@ -1,0 +1,322 @@
+{% extends "layout/immersive.html" %}
+{% block content %}
+<style>
+  :root {
+    --sky-50: #f0f9ff;
+    --sky-100: #e0f2fe;
+    --sky-200: #bae6fd;
+    --sky-300: #7dd3fc;
+    --sky-400: #38bdf8;
+    --sky-500: #0ea5e9;
+    --sky-600: #0284c7;
+    --sky-700: #0369a1;
+    --sky-800: #075985;
+    --sky-900: #0c4a6e;
+  }
+  
+  .immersive--content.immersive--center {
+    max-width: 520px !important;
+    width: 100% !important;
+  }
+  
+  .captcha-register-card {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 1rem;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    padding: 2.5rem;
+    width: 100%;
+    max-width: 520px !important;
+    margin: 0 auto;
+    border: 1px solid var(--sky-100);
+    box-sizing: border-box;
+  }
+  
+  .captcha-register-card h1 {
+    color: var(--sky-800);
+    font-size: 1.875rem;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 2rem;
+    letter-spacing: -0.025em;
+  }
+  
+  .captcha-form-group {
+    margin-bottom: 1.25rem;
+  }
+  
+  .captcha-form-label {
+    display: block;
+    color: var(--sky-700);
+    font-size: 0.875rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+  }
+  
+  .captcha-form-input {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 2px solid var(--sky-200);
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    transition: all 0.2s ease;
+    background: white;
+    color: var(--sky-900);
+    box-sizing: border-box;
+  }
+  
+  .captcha-form-input:focus {
+    outline: none;
+    border-color: var(--sky-500);
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
+  }
+  
+  .captcha-form-input::placeholder {
+    color: var(--sky-300);
+  }
+  
+  .captcha-btn-primary {
+    width: 100%;
+    padding: 0.875rem 1.5rem;
+    background: linear-gradient(135deg, var(--sky-500) 0%, var(--sky-600) 100%);
+    color: white;
+    border: none;
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 14px 0 rgba(14, 165, 233, 0.39);
+  }
+  
+  .captcha-btn-primary:hover {
+    background: linear-gradient(135deg, var(--sky-600) 0%, var(--sky-700) 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(14, 165, 233, 0.45);
+  }
+  
+  .captcha-btn-primary:active {
+    transform: translateY(0);
+  }
+  
+  .captcha-btn-primary:disabled {
+    background: var(--sky-200);
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+  
+  .captcha-verify-btn {
+    width: 100%;
+    padding: 0.875rem 1rem;
+    background: var(--sky-50);
+    border: 2px dashed var(--sky-300);
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--sky-600);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  
+  .captcha-verify-btn:hover {
+    background: var(--sky-100);
+    border-color: var(--sky-400);
+  }
+  
+  .captcha-verify-btn.verified {
+    background: #ecfdf5;
+    border-color: #10b981;
+    border-style: solid;
+    color: #059669;
+  }
+  
+  .captcha-verify-btn.loading {
+    cursor: wait;
+    opacity: 0.7;
+  }
+  
+  .captcha-verify-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  
+  .captcha-error-msg {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    margin-bottom: 1rem;
+    display: none;
+  }
+  
+  .captcha-error-msg.show {
+    display: block;
+  }
+  
+  .captcha-info-text {
+    color: var(--sky-500);
+    font-size: 0.8rem;
+    text-align: center;
+    margin-top: 1rem;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  
+  .captcha-spinner {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 2px solid var(--sky-200);
+    border-top-color: var(--sky-500);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+</style>
+
+{% set captchaEnabled = model.system.get('tencent-captcha.enabled') %}
+{% set captchaAppId = model.system.get('tencent-captcha.captchaAppId') %}
+<div class="row"><div class="columns">
+  <div class="immersive--content immersive--center">
+    <div class="captcha-register-card">
+      <h1>{{ _('Sign Up') }}</h1>
+      
+      <div id="captcha-error" class="captcha-error-msg"></div>
+      
+      <form method="POST" id="register-form" captcha>
+        <div class="captcha-form-group">
+          <label class="captcha-form-label">{{ _('Email') }}</label>
+          <input name="mail" type="email" class="captcha-form-input" autofocus placeholder="{{ _('Email') }}">
+        </div>
+        
+        {% if captchaEnabled and captchaAppId %}
+        <button type="button" id="captcha-verify-btn" class="captcha-verify-btn">
+          <svg class="captcha-verify-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+          </svg>
+          <span id="captcha-btn-text">{{ _('captcha.click.to.verify') }}</span>
+        </button>
+        {% endif %}
+        
+        <input type="hidden" name="captchaTicket" id="captchaTicket" value="">
+        <input type="hidden" name="captchaRandstr" id="captchaRandstr" value="">
+        
+        {{ captcha|safe }}
+        
+        <button type="submit" id="submit-btn" class="captcha-btn-primary">{{ _('Send Verification Email') }}</button>
+        
+        <p class="captcha-info-text">{{ _('We will send a verification link to your email') }}</p>
+      </form>
+    </div>
+  </div>
+</div></div>
+
+{% if captchaEnabled and captchaAppId %}
+<script src="https://turing.captcha.qcloud.com/TJCaptcha.js"></script>
+<script>
+(function() {
+  var captchaAppId = '{{ captchaAppId }}';
+  var captchaVerified = false;
+  
+  var verifyBtn = document.getElementById('captcha-verify-btn');
+  var ticketInput = document.getElementById('captchaTicket');
+  var randstrInput = document.getElementById('captchaRandstr');
+  var submitBtn = document.getElementById('submit-btn');
+  var errorDiv = document.getElementById('captcha-error');
+  
+  if (verifyBtn && submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.style.opacity = '0.5';
+    submitBtn.style.cursor = 'not-allowed';
+  }
+  
+  function showError(msg) {
+    errorDiv.textContent = msg;
+    errorDiv.classList.add('show');
+  }
+  
+  function hideError() {
+    errorDiv.classList.remove('show');
+  }
+  
+  function enableSubmit() {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.style.opacity = '1';
+      submitBtn.style.cursor = 'pointer';
+    }
+  }
+  
+  function setVerified() {
+    captchaVerified = true;
+    verifyBtn.classList.add('verified');
+    verifyBtn.classList.remove('loading');
+    verifyBtn.innerHTML = '<svg class="captcha-verify-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg><span>{{ _("captcha.verified") }}</span>';
+    enableSubmit();
+  }
+  
+  function setLoading() {
+    verifyBtn.classList.add('loading');
+    verifyBtn.innerHTML = '<div class="captcha-spinner"></div><span>{{ _("captcha.loading") }}</span>';
+  }
+  
+  function resetBtn() {
+    verifyBtn.classList.remove('loading', 'verified');
+    verifyBtn.innerHTML = '<svg class="captcha-verify-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg><span>{{ _("captcha.click.to.verify") }}</span>';
+  }
+  
+  function captchaCallback(res) {
+    if (res.ret === 0) {
+      ticketInput.value = res.ticket;
+      randstrInput.value = res.randstr;
+      setVerified();
+      hideError();
+    } else if (res.ret === 2) {
+      resetBtn();
+    } else {
+      if (res.ticket && res.ticket.indexOf('trerror_') === 0) {
+        ticketInput.value = res.ticket;
+        randstrInput.value = res.randstr || '';
+        setVerified();
+        hideError();
+      } else {
+        resetBtn();
+        showError('{{ _("captcha.verify.failed") }}');
+      }
+    }
+  }
+  
+  if (verifyBtn) {
+    verifyBtn.addEventListener('click', function() {
+      if (captchaVerified) return;
+      hideError();
+      setLoading();
+      
+      if (typeof TencentCaptcha === 'undefined') {
+        resetBtn();
+        showError('验证码SDK加载失败，请刷新页面重试');
+        return;
+      }
+      
+      try {
+        var captcha = new TencentCaptcha(captchaAppId, captchaCallback, {
+          userLanguage: '{{ handler.user.viewLang or "zh-cn" }}'
+        });
+        captcha.show();
+      } catch (e) {
+        resetBtn();
+        showError('{{ _("captcha.verify.failed") }}: ' + e.message);
+      }
+    });
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}
